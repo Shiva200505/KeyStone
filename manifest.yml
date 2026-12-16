@@ -1,0 +1,212 @@
+modules:
+  jira:globalPage:
+    - key: keystone-coverage-map
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Keystone
+      icon: resource:assets;keystone-icon.svg
+
+  jira:issueContext:
+    - key: keystone-issue-cover
+      resource: issue
+      resolver:
+        function: resolver
+      render: native
+      title: Knowledge cover
+      label: Keystone
+      description: Shows whether this issue's area depends on one person, and offers to give it to a second person.
+
+  rovo:agent:
+    - key: keystone-agent
+      name: Keystone
+      description: Finds the areas of a Jira project that only one person knows, and
+        who could cover them.
+      icon: resource:assets;keystone-icon.svg
+      prompt: resource:agent-prompt;prompt.md
+      conversationStarters:
+        - Where are we thinnest in our main project?
+        - What happens if I am away next week?
+        - Who should cover payments?
+        - Who should take this issue?
+      actions:
+        - keystone-thinnest-areas
+        - keystone-away-impact
+        - keystone-suggest-cover
+        - keystone-create-task
+        - keystone-issue-advice
+
+  rovo:mcp:
+    - key: keystone-mcp
+      name: Keystone coverage
+      tools:
+        - keystone-thinnest-areas
+        - keystone-away-impact
+        - keystone-suggest-cover
+        - keystone-create-task
+        - keystone-issue-advice
+
+  action:
+    - key: keystone-thinnest-areas
+      name: Find thinly covered areas
+      function: thinnestAreas
+      actionVerb: GET
+      description: >
+        Lists areas of a Jira project held by only one person (at risk) or
+        concentrated in one person (thin), with owner, open work and suggested
+        cover. Use when asked where a project is thinnest or has a bus factor of
+        one.
+      inputs:
+        projectKey:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key or name, for example PAY. Use "sample" for the
+            built-in example. Leave empty to use the current or most active
+            project.
+
+    - key: keystone-away-impact
+      name: Check impact of someone being away
+      function: awayImpact
+      actionVerb: GET
+      description: >
+        Shows what is left uncovered if a person is away: areas where they are
+        the only contributor or hold most of the work, and the open issues
+        there. Use when asked what happens if someone is away, on leave or
+        leaving.
+      inputs:
+        person:
+          title: Person
+          type: string
+          required: false
+          description: Display name or first name of the person. Use "me" for the person
+            asking.
+        projectKey:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key or name. Use "sample" for the built-in example.
+
+    - key: keystone-suggest-cover
+      name: Suggest cover for an area
+      function: suggestCover
+      actionVerb: GET
+      description: >
+        Suggests who should become the second person for an area of work, with
+        the reason (related issues, current load, shared team). Use when asked
+        who should cover, back up or learn an area.
+      inputs:
+        area:
+          title: Area
+          type: string
+          required: true
+          description: Name of the area, for example Payments Gateway or payments.
+        projectKey:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key or name. Use "sample" for the built-in example.
+
+    - key: keystone-issue-advice
+      name: Check an issue's knowledge cover
+      function: issueCover
+      actionVerb: GET
+      description: >
+        For one Jira issue: its area, whether that area depends on one person,
+        and who should take the issue so a second person learns it. Use for
+        "who should take this issue" or "is this issue a knowledge risk".
+      inputs:
+        issue:
+          title: Issue
+          type: string
+          required: false
+          description: Jira issue key, for example PAY-123. Leave empty when asked from the issue itself.
+
+    - key: keystone-create-task
+      name: Create knowledge-sharing task
+      function: createTask
+      actionVerb: CREATE
+      description: >
+        Creates a Jira task to spread knowledge of a thin or at-risk area,
+        assigned to its current owner and naming a second person. Use only when
+        the user asks to create the task, after suggesting cover.
+      inputs:
+        area:
+          title: Area
+          type: string
+          required: true
+          description: Name of the area, for example Payments Gateway.
+        person:
+          title: Second person
+          type: string
+          required: false
+          description: Name of the second person. Leave empty to use Keystone's suggestion.
+        projectKey:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key or name.
+
+  trigger:
+    - key: keystone-alert-trigger
+      function: alertTrigger
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+        - avi:jira:deleted:issue
+        - avi:jira:commented:issue
+  consumer:
+    - key: keystone-alert-consumer
+      queue: keystone-alert-checks
+      function: alertConsumer
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: thinnestAreas
+      handler: index.thinnestAreas
+    - key: awayImpact
+      handler: index.awayImpact
+    - key: suggestCover
+      handler: index.suggestCover
+    - key: createTask
+      handler: index.createTask
+    - key: issueCover
+      handler: index.issueCover
+    - key: alertTrigger
+      handler: index.alertTrigger
+    - key: alertConsumer
+      handler: index.alertConsumer
+      timeoutSeconds: 120
+
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: issue
+    path: src/frontend/issue.jsx
+  - key: assets
+    path: static/assets
+  - key: agent-prompt
+    path: static/agent
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+
+app:
+  id: ari:cloud:ecosystem::app/995c6973-6b0a-4e63-a58d-d755c34c01c5
+  runtime:
+    name: nodejs22.x
+    memoryMB: 512
+  rovo:
+    tag: keystone
+    description: Shows which areas of a Jira project only one person knows, and who could cover them.
+    keywords:
+      - bus factor
+      - coverage
+      - handover
