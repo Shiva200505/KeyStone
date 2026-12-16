@@ -1,8 +1,8 @@
 # Keystone privacy policy
 
-_Last updated: 15 December 2026_
+_Last updated: 16 December 2026_
 
-Keystone is an Atlassian Forge app published by <your name> ("we").
+Keystone is an Atlassian Forge app published by Shiva200505 ("we").
 
 ## What Keystone reads
 
@@ -51,4 +51,4 @@ created stay in Jira until you delete them.
 
 ## Contact
 
-<support email or URL>
+Questions, problems or data requests: open an issue at https://github.com/Shiva200505/KeyStone/issues

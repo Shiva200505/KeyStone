@@ -1,6 +1,6 @@
 # Keystone terms of use
 
-_Last updated: 15 December 2026_
+_Last updated: 16 December 2026_
 
 1. Keystone is provided "as is", without warranty of any kind. Coverage results are derived from Jira activity and
    are an aid to judgement, not a measure of any individual's performance. Do not use them for performance evaluation.
@@ -9,4 +9,4 @@ _Last updated: 15 December 2026_
 4. We may update Keystone and these terms. Continued use after an update means you accept the updated terms.
 5. To the extent permitted by law, we are not liable for any indirect or consequential loss arising from use of Keystone.
 
-Contact: <support email or URL>
+Contact: open an issue at https://github.com/Shiva200505/KeyStone/issues

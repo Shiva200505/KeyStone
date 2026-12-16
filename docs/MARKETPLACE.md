@@ -64,10 +64,10 @@ site. It reads Jira with the permissions of the person viewing it.
 
 ### Links
 
-- Privacy policy: `<public URL of docs/PRIVACY.md>`
-- Terms / EULA: `<public URL of docs/TERMS.md>`
-- Documentation: `<public URL of README.md>`
-- Support: `<support email or issue tracker URL>`
+- Privacy policy: https://github.com/Shiva200505/KeyStone/blob/main/docs/PRIVACY.md
+- Terms / EULA: https://github.com/Shiva200505/KeyStone/blob/main/docs/TERMS.md
+- Documentation: https://github.com/Shiva200505/KeyStone#readme
+- Support: https://github.com/Shiva200505/KeyStone/issues
 
 ### Images to prepare
 
