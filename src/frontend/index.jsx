@@ -1190,7 +1190,7 @@ function DemoPanel({ data, projectKey, onChanged, onUseSample }) {
                 : `${plural(data.demo.count, 'demo issue')} labelled keystone-demo exist in ${projectKey}. Remove them when you are done.`
               : data.demo && (data.demo.canCreate === false || data.demo.canDelete === false)
               ? `Demo data is off for ${projectKey}: you need both the Create issues and Delete issues permissions here so the demo can be removed afterwards. Pick another project or view the sample data.`
-              : `Creates about 26 issues in ${projectKey}, labelled keystone-demo and prefixed [Keystone demo], spread across you and the people who can be assigned issues here. Remove deletes everything it created.`}
+              : `Creates 27 issues in ${projectKey}, labelled keystone-demo and prefixed [Keystone demo], spread across you and the people who can be assigned issues here. Remove deletes everything it created.`}
           </Text>
         )}
         <ButtonGroup>
@@ -1413,16 +1413,22 @@ function App() {
     [data, filter],
   );
   const openArea = data && openAreaId ? data.areas.find((a) => a.id === openAreaId) : null;
-  // At-risk changes from the last 24 hours whose area is still at risk.
-  const recentAlerts =
-    data && data.alerts && data.alerts.feed
-      ? data.alerts.feed.filter(
-          (e) =>
-            e.change === 'at-risk' &&
-            Date.now() - Date.parse(e.at) < 24 * 60 * 60 * 1000 &&
-            data.areas.some((x) => x.id === e.areaId && x.status === 'AT_RISK'),
-        )
-      : [];
+  // Areas whose latest change (the feed is newest first) is an at-risk alert from the
+  // last 24 hours and that are still at risk. One line per area, however often it flipped.
+  const recentAlerts = [];
+  if (data && data.alerts && data.alerts.feed) {
+    const seen = new Set();
+    for (const e of data.alerts.feed) {
+      if (seen.has(e.areaId)) continue;
+      seen.add(e.areaId);
+      if (
+        e.change === 'at-risk' &&
+        Date.now() - Date.parse(e.at) < 24 * 60 * 60 * 1000 &&
+        data.areas.some((x) => x.id === e.areaId && x.status === 'AT_RISK')
+      )
+        recentAlerts.push(e);
+    }
+  }
 
   const createTask = async (area) => {
     setCreating(true);
