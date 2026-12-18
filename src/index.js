@@ -6,6 +6,7 @@
  *   suggestCover           -> Rovo action + MCP tool
  *   createTask             -> Rovo action + MCP tool (CREATE, confirmed by the user in Rovo)
  *   issueCover             -> Rovo action + MCP tool (who should take this issue)
+ *   (resolver also serves pairing plans, handover notes and onboarding plans)
  *   alertTrigger           -> Jira issue events: schedules an at-risk check when alerts are on
  *   alertConsumer          -> queue consumer: runs the check and sends alerts
  */
@@ -15,6 +16,7 @@ import { createKnowledgeTask } from './actions/tasks.js';
 import { seedDemo, removeDemo, getDemoState } from './actions/demo.js';
 import { getIssueCoverage, assignForCover } from './actions/issue.js';
 import { getAlertState, setAlertWatch, onIssueEvent, runCheck } from './alerts.js';
+import { growthFor, schedulePairing, createHandover, getOnboarding, assignStarter } from './actions/growth.js';
 import {
   thinnestAreas as thinnestAreasAction,
   awayImpactAction,
@@ -47,10 +49,12 @@ resolver.define(
       getAnalysis(who(context), projectKey, { refresh: Boolean(refresh) }),
       canEditWeights(),
     ]);
-    const [demo, alerts] = analysis.isSample
-      ? [{ seeded: false }, null]
-      : await Promise.all([getDemoState(projectKey), getAlertState(who(context), projectKey)]);
-    return { ...analysis, demo, alerts, me: who(context), canEditWeights: canEdit };
+    const [demo, alerts, growth] = await Promise.all([
+      analysis.isSample ? { seeded: false } : getDemoState(projectKey),
+      analysis.isSample ? null : getAlertState(who(context), projectKey),
+      growthFor(analysis, projectKey),
+    ]);
+    return { ...analysis, demo, alerts, growth, me: who(context), canEditWeights: canEdit };
   }),
 );
 
@@ -87,6 +91,23 @@ resolver.define(
   safe(({ issueKey, projectKey, assigneeAccountId }, context) =>
     assignForCover(who(context), { issueKey, projectKey, assigneeAccountId }),
   ),
+);
+
+resolver.define(
+  'schedulePairing',
+  safe(({ projectKey, areaId }, context) => schedulePairing(who(context), { projectKey, areaId })),
+);
+resolver.define(
+  'createHandover',
+  safe(({ projectKey, areaId, fromIssueKey }, context) => createHandover(who(context), { projectKey, areaId, fromIssueKey })),
+);
+resolver.define(
+  'getOnboarding',
+  safe(({ projectKey, personId }, context) => getOnboarding(who(context), { projectKey, personId })),
+);
+resolver.define(
+  'assignStarter',
+  safe(({ projectKey, personId, issueKey }, context) => assignStarter(who(context), { projectKey, personId, issueKey })),
 );
 
 resolver.define(
