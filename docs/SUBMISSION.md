@@ -50,9 +50,21 @@ people know.
   recorded too. A new label with one issue does not email anyone; the alert comes once the area has enough history.
 - **Plan for an absence:** before approving leave, a manager picks who is going to be away and sees the areas that
   depend mostly on them, the open work that would wait, who could cover each, and which already have a task.
+- **Pairing plan:** for each fragile area, Keystone proposes two pairing sessions on a real open issue: first the owner
+  drives, then a week later the second person drives with the owner reviewing. Sessions fall on working days and
+  nobody is booked twice on one day, so an owner who is the only person on several areas has their sessions spread
+  out. One click schedules it as a Jira task for the second person, due on the first session, with the owner watching.
+- **Documentation nudges, in context:** when an issue in an at-risk area is assigned to the only person who knows it,
+  the issue panel asks for a 15-minute handover note or a short screen recording while the knowledge is in use, and
+  creates the task (with a template: what it does, where things live, how to change it safely, the traps) in one
+  click. It asks once per area, then shows the note's status instead of nagging.
+- **Onboarding risk matrix:** areas placed by how widely they are known and how much open work they have. Pick who is
+  joining and Keystone recommends up to three areas where they would spread knowledge fastest, each with a first issue
+  (never one taken from anyone but the area's owner) and the owner as mentor, spread so one expert is not asked to
+  mentor everything. One click assigns it.
 - A Rovo agent answers "Where are we thinnest?", "What happens if Priya is away?" and "Who should cover payments?"
   using the same computation, and can create the knowledge-sharing task itself (Rovo asks the user to confirm
-  first). The same four tools are exposed through an MCP server.
+  first). The same five tools are exposed through an MCP server.
 
 No configuration, no data entry, no skills matrix to maintain. Declared expertise goes stale the day it is entered.
 Keystone measures demonstrated coverage, so it is accurate the day it is installed.
@@ -66,9 +78,11 @@ Keystone measures demonstrated coverage, so it is accurate the day it is install
 - **Teamwork Graph**: the curated `atlassianUserInTeams` query adds team membership. The suggestion rule uses it
   as a tiebreak ("same team as the current owner"), and the UI shows teams next to contributors. If the graph is
   unavailable, Keystone degrades to Jira REST without an error.
-- **Rovo**: `rovo:agent` with four `action` modules (three `GET`, one `CREATE` that writes the Jira task after the
+- **Rovo**: `rovo:agent` with five `action` modules (four `GET`, one `CREATE` that writes the Jira task after the
   user confirms), plus a `rovo:mcp` server exposing the same actions as tools.
-- A pure, unit-tested engine (37 tests, including one that checks the story the demo data tells) shared by the page, the agent and the MCP tools.
+- A pure, unit-tested engine (50 tests, including one that checks the story the demo data tells) shared by the page, the agent and the MCP tools.
+- Pairing, handover and onboarding plans are pure functions too (`src/engine/growth.js`): the scheduler is deterministic
+  for a given day, so the tests pin exact dates and check that nobody is double-booked.
 - A time budget on every Jira read, so a very large project returns a smaller, labelled map inside Forge's 25-second
   limit rather than timing out.
 - Permission-aware: everything a person sees is read `asUser`, and cached results are stored per user. Only alert
@@ -95,6 +109,9 @@ Keystone measures demonstrated coverage, so it is accurate the day it is install
   Keystone's own tasks never count as coverage, so creating one cannot make the risk look solved.
 - **It acts where the work is assigned.** Other tools report risk on a dashboard. Keystone also appears on the
   issue itself and turns the next assignment into the fix, so coverage improves without anyone booking a training session.
+- **It turns a risk into a plan.** Pairing sessions with dates and roles, a handover note asked for at the moment the
+  only expert picks up the work, and new joiners sent where they spread knowledge fastest. Every plan becomes a normal
+  Jira task or assignment that the team already knows how to track.
 - **Every number is traceable.** Each score opens the issues behind it, and Jira administrators can tune the weights.
 - **Zero setup.** No skills matrix, no away list to maintain, no configuration.
 
@@ -136,7 +153,7 @@ https://developer.atlassian.com/console/install/995c6973-6b0a-4e63-a58d-d755c34c
 
 See "Trying it out" in README.md for testing steps.
 
-## Video script (target 3:30, hard limit 5:00)
+## Video script (target 3:50, hard limit 5:00)
 
 | Time | Shot | Voice-over |
 | --- | --- | --- |
@@ -148,7 +165,8 @@ See "Trying it out" in README.md for testing steps.
 | 2:20-2:40 | Open MP payments issue → Apps → Knowledge cover → *Assign to …* → panel turns green; back on the map payments is now Thin | "Better still, fix it where the work is assigned. On any issue in a fragile area, Keystone says who it depends on and gives the issue to a second person in one click. The map updates immediately: payments is no longer at risk." |
 | 2:40-3:00 | Rovo chat with Keystone agent: "Who should cover Fraud Rules?" then "Create the task" → Rovo's confirm card | "The same engine answers in Rovo, and the agent can act: it creates the task once I confirm. The same tools are exposed over MCP. Teamwork Graph adds teams, so suggestions favour a teammate." |
 | 3:00-3:20 | Keystone page: At-risk alerts panel shows *On*. Create the third issue in a new label (for example refund-disputes, all three assigned to one person). Wait about 20 seconds (speed up in the edit), then refresh: the yellow "1 area newly at risk" banner. Cut to the inbox: the email "Keystone: refund-disputes in MP now depends on one person" | "And it works without anyone opening the page. When an area comes to depend on one person, Keystone notices within seconds of the change and emails the people who asked to know, naming the second person to bring in. The moment to act is when the risk appears, not at the next review." |
-| 3:20-3:30 | Back to map | "Keystone is for managers, delivery leads and operations. Its limit: it only sees work that happened in Jira. It measures coverage, never people." |
+| 3:20-3:40 | Click *Pairing plan*: owner and partner with two dated sessions, click *Schedule*. Then *Onboarding*: the matrix, pick a new joiner, three areas with a first issue and a mentor | "Keystone turns the risk into a plan: two pairing sessions on real work, spread so nobody is double-booked, and for anyone joining, the areas where a new pair of hands spreads knowledge fastest, with a first issue and a mentor." |
+| 3:40-3:50 | Back to map | "Keystone is for managers, delivery leads and operations. Its limit: it only sees work that happened in Jira. It measures coverage, never people." |
 
 Before recording the alerts shot: on the Keystone page, switch on alerts for the project as a Jira administrator (this records today's areas, so only new changes alert); make sure Settings > System > Outgoing mail is *Enabled*; create the first two issues of the new label beforehand so the third one, on camera, is the one that tips the area into at risk (an area needs 3 issues before it alerts). Jira can hold emails for a minute or two, so record the inbox shot separately.
 
