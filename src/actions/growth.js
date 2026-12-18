@@ -221,13 +221,23 @@ async function onboardingCandidates(analysis, projectKey) {
     .sort((a, b) => a.displayName.localeCompare(b.displayName));
 }
 
+/** Onboarding plan that never offers a scheduled pairing's issue and avoids a proposed one's. */
+function onboardingFor(analysis, personId, pairings) {
+  const proposed = pairingPlan(analysis, { today: today(), scheduled: pairings, issues: analysis.issues })
+    .filter((p) => !p.scheduled && p.issueKey)
+    .map((p) => p.issueKey);
+  return onboardingPlan(analysis, personId, {
+    issues: analysis.issues,
+    reserved: reservedIssueKeys(pairings),
+    avoid: new Set(proposed),
+  });
+}
+
 export async function getOnboarding(accountId, { projectKey, personId }) {
   const analysis = await getAnalysis(accountId, projectKey);
   const candidates = await onboardingCandidates(analysis, projectKey);
   const { pairings } = personId ? await getGrowthRecords(projectKey) : { pairings: {} };
-  const plan = personId
-    ? onboardingPlan(analysis, personId, { issues: analysis.issues, reserved: reservedIssueKeys(pairings) })
-    : null;
+  const plan = personId ? onboardingFor(analysis, personId, pairings) : null;
   return { candidates, plan };
 }
 
@@ -239,7 +249,7 @@ export async function getOnboarding(accountId, { projectKey, personId }) {
 export async function assignStarter(accountId, { projectKey, personId, issueKey }) {
   if (projectKey === SAMPLE_PROJECT_KEY) return READ_ONLY;
   const [analysis, { pairings }] = await Promise.all([getAnalysis(accountId, projectKey), getGrowthRecords(projectKey)]);
-  const plan = onboardingPlan(analysis, personId, { issues: analysis.issues, reserved: reservedIssueKeys(pairings) });
+  const plan = onboardingFor(analysis, personId, pairings);
   const pick = plan.areas.find((p) => p.issueKey === issueKey);
   if (!pick) return { ok: false, message: `${issueKey} is no longer a suggested first issue. Refresh to see the current plan.` };
   const person = (await onboardingCandidates(analysis, projectKey)).find((c) => c.accountId === personId);

@@ -9,7 +9,7 @@
  *
  * Like the rest of Keystone, these rank areas and issues, never people.
  */
-import { STATUS, EXISTING_COVER_SHARE, plural } from './analyze.js';
+import { STATUS, plural } from './analyze.js';
 
 export const PAIRING_LABEL = 'keystone-pairing';
 export const HANDOVER_LABEL = 'keystone-handover';
@@ -203,17 +203,15 @@ export function onboardingMatrix(analysis) {
  * A first issue that will not take work away from anyone but the area's owner,
  * and is not the issue a scheduled pairing is working on.
  */
-function starterIssue(area, issues, reserved) {
+function starterIssue(area, issues, reserved, avoid) {
   const info = (k) => issues[k] || {};
   const free = (k) => !reserved.has(k) && (!info(k).assignee || info(k).assignee === area.ownerAccountId);
-  const candidates = area.openIssueKeys.filter(free);
   const notStarted = (k) => info(k).statusCategory !== 'indeterminate';
-  return (
-    candidates.find((k) => !info(k).assignee && notStarted(k)) ||
-    candidates.find(notStarted) ||
-    candidates[0] ||
-    null
-  );
+  const best = (candidates) =>
+    candidates.find((k) => !info(k).assignee && notStarted(k)) || candidates.find(notStarted) || candidates[0] || null;
+  const candidates = area.openIssueKeys.filter(free);
+  // An issue a pairing proposal would use is only a last resort, so the two plans do not collide.
+  return best(candidates.filter((k) => !avoid.has(k))) || best(candidates);
 }
 
 /**
@@ -221,25 +219,30 @@ function starterIssue(area, issues, reserved) {
  * that depend on one or two people, have open work to learn on, and that this
  * person does not already know. Each comes with a first issue to take (never
  * one assigned to someone other than the owner, nor one a scheduled pairing is
- * using) and the owner as mentor. Mentors are spread: an owner is asked to
+ * using, and preferably not one a proposed pairing would use) and the owner as mentor. Mentors are spread: an owner is asked to
  * mentor a second area only when no other fragile area has a free first issue,
  * so onboarding does not pile onto the one person the team already leans on.
  *
  * @param {object} analysis  output of analyze()
  * @param {string} accountId  the new team member
- * @param {{ issues?: object, reserved?: Set<string>, maxAreas?: number }} options
+ * @param {{ issues?: object, reserved?: Set<string>, avoid?: Set<string>, maxAreas?: number }} options
+ *   reserved: issues never to offer (scheduled pairings); avoid: issues to offer only as a last resort (proposed pairings)
  */
-export function onboardingPlan(analysis, accountId, { issues = {}, reserved = new Set(), maxAreas = MAX_ONBOARDING_AREAS } = {}) {
-  const knows = (a) =>
-    a.ownerAccountId === accountId ||
-    a.contributors.some((c) => c.accountId === accountId && c.share >= EXISTING_COVER_SHARE);
+export function onboardingPlan(
+  analysis,
+  accountId,
+  { issues = {}, reserved = new Set(), avoid = new Set(), maxAreas = MAX_ONBOARDING_AREAS } = {},
+) {
+  // Any area they have already worked on (including a first issue Keystone gave them) is
+  // started, not a new place to send them.
+  const knows = (a) => a.ownerAccountId === accountId || a.contributors.some((c) => c.accountId === accountId);
   const familiar = analysis.areas.filter((a) => a.contributors.some((c) => c.accountId === accountId)).map((a) => a.name);
 
   const pool = analysis.areas
     .filter((a) => a.status !== STATUS.COVERED && a.openIssueKeys.length && !knows(a))
     // analysis.areas is already sorted most fragile first; prefer areas with enough history to trust
     .sort((a, b) => Number(a.lowEvidence) - Number(b.lowEvidence))
-    .map((area) => ({ area, issueKey: starterIssue(area, issues, reserved) }))
+    .map((area) => ({ area, issueKey: starterIssue(area, issues, reserved, avoid) }))
     .filter((c) => c.issueKey);
 
   // Preference: areas with enough history, one per mentor; then those areas again;

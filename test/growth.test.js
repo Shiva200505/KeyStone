@@ -217,3 +217,35 @@ test('onboarding prefers areas with enough history over a new mentor on a thin-e
   const wide = onboardingPlan(analysis, 'd', { issues: details(ds), maxAreas: 4 });
   assert.equal(wide.areas[wide.areas.length - 1].areaName, 'pilot', 'it is still offered when there is room');
 });
+
+test('onboarding avoids issues a proposed pairing would use, when the area has another', () => {
+  const ds = buildSampleDataset();
+  const analysis = analyze(ds);
+  const issues = details(ds);
+  const proposed = pairingPlan(analysis, { today: '2026-12-18', issues }).map((p) => p.issueKey);
+  const avoid = new Set(proposed);
+  const plan = onboardingPlan(analysis, 'sample:NEW', { issues, avoid });
+  assert.ok(plan.areas.length > 0);
+  for (const pick of plan.areas) {
+    const area = analysis.areas.find((a) => a.id === pick.areaId);
+    const alternatives = area.openIssueKeys.filter(
+      (k) => !avoid.has(k) && (!issues[k].assignee || issues[k].assignee === area.ownerAccountId),
+    );
+    if (alternatives.length) assert.ok(!avoid.has(pick.issueKey), `${pick.areaName} offered ${pick.issueKey}`);
+  }
+  // with nothing else to offer, a proposed issue is still better than no first issue
+  const only = onboardingPlan(analysis, 'sample:NEW', { issues, avoid: new Set(analysis.areas.flatMap((a) => a.openIssueKeys)) });
+  assert.equal(only.areas.length, plan.areas.length);
+});
+
+test('onboarding does not send someone back to an area they have already started', () => {
+  const ds = dataset();
+  const first = onboardingPlan(analyze(ds), 'd', { issues: details(ds) }).areas[0];
+  // give "d" the suggested first issue, as Assign does
+  const given = ds.issues.find((i) => i.key === first.issueKey);
+  given.assignee = 'd';
+  given.assigneeHistory = [...(given.assigneeHistory || []), 'd'];
+  const again = onboardingPlan(analyze(ds), 'd', { issues: details(ds) });
+  assert.ok(again.areas.every((p) => p.areaId !== first.areaId), `${first.areaName} offered again`);
+  assert.ok(again.familiarAreas.includes(first.areaName));
+});
