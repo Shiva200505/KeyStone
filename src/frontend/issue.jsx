@@ -49,7 +49,45 @@ function TaskLine({ task }) {
   return <Text>{`Knowledge-sharing task ${task.issueKey}${task.status ? ` · ${task.status}` : ''} is open for this area.`}</Text>;
 }
 
-function Nudge({ data, busy, onAssign }) {
+function HandoverLine({ handover }) {
+  if (!handover) return null;
+  const done = handover.statusCategory === 'done';
+  return (
+    <Inline space="space.100" alignBlock="center" shouldWrap>
+      <Lozenge appearance={done ? 'success' : 'inprogress'}>{done ? 'Handover note written' : 'Handover note requested'}</Lozenge>
+      <Text>{`${handover.issueKey}${handover.status ? ` · ${handover.status}` : ''}`}</Text>
+    </Inline>
+  );
+}
+
+/**
+ * Asked once per area, only when the only person who knows it has this issue:
+ * the cheapest moment to get the knowledge written down is while it is in use.
+ */
+function HandoverAsk({ data, busy, onHandover }) {
+  const { area } = data;
+  return (
+    <SectionMessage
+      appearance="discovery"
+      title={data.viewerIsOwner ? `You are the only person who knows ${area.name}` : `Only ${area.ownerName} knows ${area.name}`}
+    >
+      <Stack space="space.100">
+        <Text>
+          {data.viewerIsOwner
+            ? 'While you work on this, a 15-minute handover note or a short screen recording means it no longer lives only in your head: what it does, where things live, how to change it safely, and the traps.'
+            : `While ${area.ownerName} works on this, ask for a 15-minute handover note or a short screen recording: what it does, where things live, how to change it safely, and the traps.`}
+        </Text>
+        <ButtonGroup>
+          <Button isDisabled={Boolean(busy)} onClick={onHandover}>
+            {busy === 'handover' ? 'Creating…' : data.viewerIsOwner ? 'Plan my handover note' : `Ask ${area.ownerName} for a handover note`}
+          </Button>
+        </ButtonGroup>
+      </Stack>
+    </SectionMessage>
+  );
+}
+
+function Nudge({ data, busy, onAssign, onHandover }) {
   const { area, suggestion } = data;
   const atRisk = area.status === 'AT_RISK';
   const unassigned = !data.assignee;
@@ -99,15 +137,16 @@ function Nudge({ data, busy, onAssign }) {
       ) : (
         <Text>Nobody else is active in this project yet, so Keystone has no second person to suggest.</Text>
       )}
+      {data.askHandover ? <HandoverAsk data={data} busy={busy} onHandover={onHandover} /> : <HandoverLine handover={data.handover} />}
       <TaskLine task={data.task} />
     </Stack>
   );
 }
 
-function Body({ data, busy, onAssign }) {
+function Body({ data, busy, onAssign, onHandover }) {
   switch (data.state) {
     case 'nudge':
-      return <Nudge data={data} busy={busy} onAssign={onAssign} />;
+      return <Nudge data={data} busy={busy} onAssign={onAssign} onHandover={onHandover} />;
     case 'spreading': {
       const isSuggested = data.suggestion && data.suggestion.accountId === data.assignee;
       return (
@@ -122,6 +161,7 @@ function Body({ data, busy, onAssign }) {
               }, so a review or a short pairing session from them makes this count.`}
             </Text>
           </SectionMessage>
+          <HandoverLine handover={data.handover} />
           <TaskLine task={data.task} />
         </Stack>
       );
@@ -142,7 +182,7 @@ function Body({ data, busy, onAssign }) {
         </Stack>
       );
     case 'task':
-      return <Text>This is a Keystone knowledge-sharing task. It does not count towards coverage until the work it describes is done in the area itself.</Text>;
+      return <Text>This is a Keystone task (knowledge sharing, pairing or a handover note). It does not count towards coverage until the work it describes is done in the area itself.</Text>;
     default:
       return <Text>Keystone has no coverage information for this issue yet: nobody has worked on its area in the period it read.</Text>;
   }
@@ -190,6 +230,21 @@ function App() {
     await load();
   };
 
+  const onHandover = async () => {
+    setBusy('handover');
+    const res = await invoke('createHandover', { projectKey, areaId: data.area.id, fromIssueKey: issueKey });
+    setBusy(null);
+    const result = res && res.ok ? res.data : { ok: false, message: (res && res.error) || 'Something went wrong.' };
+    showFlag({
+      id: `ks-handover-${Date.now()}`,
+      title: result.ok ? (result.alreadyExists ? 'Already requested' : 'Handover note requested') : 'No task created',
+      description: result.message,
+      type: result.ok ? 'success' : 'warning',
+      isAutoDismiss: result.ok,
+    });
+    await load();
+  };
+
   if (error) {
     return (
       <SectionMessage appearance="error" title="Keystone could not check this issue">
@@ -207,7 +262,7 @@ function App() {
   }
   return (
     <Stack space="space.100">
-      <Body data={data} busy={busy} onAssign={onAssign} />
+      <Body data={data} busy={busy} onAssign={onAssign} onHandover={onHandover} />
       <Box xcss={footer}>
         <Text size="small" color="color.text.subtlest">
           Keystone measures how widely each area is known, from work already done in Jira. It ranks areas, never people.
