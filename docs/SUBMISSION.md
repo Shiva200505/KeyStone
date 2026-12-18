@@ -80,7 +80,7 @@ Keystone measures demonstrated coverage, so it is accurate the day it is install
   unavailable, Keystone degrades to Jira REST without an error.
 - **Rovo**: `rovo:agent` with five `action` modules (four `GET`, one `CREATE` that writes the Jira task after the
   user confirms), plus a `rovo:mcp` server exposing the same actions as tools.
-- A pure, unit-tested engine (50 tests, including one that checks the story the demo data tells) shared by the page, the agent and the MCP tools.
+- A pure, unit-tested engine (52 tests, including one that checks the story the demo data tells) shared by the page, the agent and the MCP tools.
 - Pairing, handover and onboarding plans are pure functions too (`src/engine/growth.js`): the scheduler is deterministic
   for a given day, so the tests pin exact dates and check that nobody is double-booked.
 - A time budget on every Jira read, so a very large project returns a smaller, labelled map inside Forge's 25-second
@@ -151,7 +151,33 @@ Installation link (production environment, Jira):
 
 https://developer.atlassian.com/console/install/995c6973-6b0a-4e63-a58d-d755c34c01c5?signature=AYABeEkUwHeFeFj6VQJ0f%2FvPcpkAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBOGST5kB9O%2FpCdPwxrTTRlgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDOXAH2uHx3tonO2g8gIBEIA7e6NdCpvI3naa8X0i%2BCKx79ER4QdMIw2Ki%2FV2yMfSWRfJOwXE0mT8L7RirYZPwzOBcsEUyHoXlk5Sm3MAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFgxYTfKOOUzZ9rgRIdQ6ZIAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMSLgnULsBq36TfifvAgEQgDvYPkDLqspRRqYIK5XQyesbV%2FaYJjJXXOh%2F8ti5AVWSw2QAn4%2Bb1RO6k4LcJ3BiVrlFpeGTvDbMilP%2BYQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAYAuRpewpUIVU2Tb4GTKbgkAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzjHBB%2BKnhKfQDF%2BZcCARCAO%2FGFNzxl0h6eSgZlkmBCMYzMHbf9Njlladko3LQrbqU9%2Fwv0YKyJvz7gTX2Xuigtdf2Nsa3QxTHyk4xNAgAAAAAMAAAQAAAAAAAAAAAAAAAAAK2rKM8usG%2B5xGpP66lZ90v%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLff8eCRYoCEMTmdlRf4XCy2Aulzc6k%2BZS2TXSZ0us0sqDKWPxIS08pTB8GpseBR6QN9kAUf6eXUvjI6c9byhrVdIU%3D&product=jira
 
-See "Trying it out" in README.md for testing steps.
+Paste the link and the steps below into the Devpost testing-instructions field. Nothing else needs installing or
+configuring: no API keys, no external services, and no data leaves the judge's site.
+
+1. Open the link, choose your Jira site, and approve the permissions. Then in Jira open **Apps → Keystone**.
+2. **No data needed:** in the project picker choose **Sample: Northwind Payments (fictional)**. It runs the real engine
+   on a fictional eight-person team. Open **Payments Gateway** to see who has worked on it, what is waiting if they were
+   away, and the suggested second person. Try **Plan for an absence** (pick Priya Raman), **Pairing plan** and
+   **Onboarding** (pick Alex Rivera). The sample is read-only, so its write buttons are disabled.
+3. **Full loop on real data:** pick a Jira project you administer (a new empty Scrum or Kanban project is fine) and click
+   **Seed demo issues**. This creates 27 issues labelled `keystone-demo`. Then:
+   - open the at-risk **payments** area and click **Create knowledge-sharing task**;
+   - in **Pairing plan**, click **Schedule** on a row (creates a task due on the first session);
+   - in **Onboarding**, pick a person and click **Assign** on a first issue;
+   - open any demo issue in the payments or ledger area: under **Apps → Knowledge cover**, use **Assign to** the
+     suggested person, or, on an issue assigned to the only expert, **Ask … for a handover note**.
+4. **Alerts (optional, Jira administrators):** click **Email me when an area becomes at risk**. Create three issues with a
+   new label, all assigned to one person; about 20 seconds later the page shows a "newly at risk" banner and Jira emails
+   you (the site's outgoing mail must be enabled).
+5. **Rovo:** in Rovo chat choose the **Keystone** agent and ask *"Where are we thinnest in sample?"*, *"What happens if
+   Priya is away in sample?"* or *"Who should cover payments in <your project key>?"*. The same five tools are exposed
+   through the `keystone-mcp` MCP server.
+6. **Clean up:** click **Remove demo issues**. It deletes only issues labelled `keystone-demo` and Keystone's own tasks
+   on demo areas, after asking you to confirm.
+
+Seeding spreads the 27 issues across the people who can be assigned issues in the project, so it needs at least one
+teammate besides you (a Forge app cannot create users). On a one-person site, use the sample project for the
+multi-person view; everything else works the same.
 
 ## Video script (target 3:50, hard limit 5:00)
 

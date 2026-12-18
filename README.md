@@ -5,7 +5,7 @@
 ![Atlassian Forge](https://img.shields.io/badge/Atlassian-Forge-0052CC?logo=atlassian&logoColor=white)
 ![Jira](https://img.shields.io/badge/Jira-Cloud-0052CC?logo=jira&logoColor=white)
 ![Rovo agent + MCP](https://img.shields.io/badge/Rovo-agent%20%2B%20MCP-6554C0)
-![Tests](https://img.shields.io/badge/tests-50%20passing-36B37E)
+![Tests](https://img.shields.io/badge/tests-52%20passing-36B37E)
 ![Egress](https://img.shields.io/badge/egress-none-36B37E)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
@@ -190,7 +190,8 @@ are not, or the graph is not enabled on the site, Keystone falls back to Jira RE
 1. In Jira, open **Apps → Keystone**. The page opens on your most recently active project.
 2. If the project has little history, choose **Sample: Northwind Payments (fictional)** in the project picker. It runs
    the same engine on a fictional eight-person team.
-3. To try the full loop on real data, pick a project you administer and click **Seed demo issues**. Click an at-risk
+3. To try the full loop on real data, pick a project you administer and click **Seed demo issues** (27 issues, spread
+   across you and at least one teammate who can be assigned issues there). Click an at-risk
    area, then **Create knowledge-sharing task**. **Remove demo issues** deletes only issues labelled `keystone-demo`
    (and tasks created on demo areas), after asking you to confirm.
 4. Click **Plan for an absence**, pick a person, and see what their leave would uncover.
@@ -215,7 +216,7 @@ be assigned issues in the project. With only one person on the site, use the sam
 npm test
 ```
 
-50 unit tests run on `node:test` with no Forge runtime: the scoring engine, the Jira payload normaliser, the task
+52 unit tests run on `node:test` with no Forge runtime: the scoring engine, the Jira payload normaliser, the task
 descriptions, the demo data, the alert rules and the pairing, handover and onboarding plans.
 
 ## Privacy and security
