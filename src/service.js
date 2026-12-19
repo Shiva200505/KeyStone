@@ -6,9 +6,11 @@ import { kvs } from '@forge/kvs';
 import { route } from '@forge/api';
 import { analyze, taskProgress, DEFAULT_WEIGHTS, STATUS } from './engine/analyze.js';
 import { buildSampleDataset, SAMPLE_PROJECT, SAMPLE_PROJECT_KEY } from './engine/sample.js';
+import { applyAcceptances } from './engine/accept.js';
 import { packIssue, unpackIssue } from './jira/normalise.js';
 import { fetchProjectDataset, listProjects, jiraPost, jiraGet } from './jira/fetch.js';
 import { fetchTeams } from './twg/teams.js';
+import { getAcceptances, pruneLapsed } from './actions/accept.js';
 
 const CHUNK = 400;
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -215,6 +217,14 @@ export async function getAnalysis(accountId, projectKey, { refresh = false, incl
   const areaById = new Map(result.areas.map((a) => [a.id, a]));
   for (const [areaId, t] of Object.entries(tasks)) t.progress = taskProgress(t, areaById.get(areaId));
 
+  // Areas a person has marked as expected leave the map and the headline, but
+  // only while their acceptance holds. A failed read means nothing is accepted.
+  const acceptance = applyAcceptances(result.areas, result.summary, isSample ? {} : await getAcceptances(projectKey));
+  if (acceptance.lapsed.length) {
+    // The areas are already back on the map; tidying storage must not block the page.
+    pruneLapsed(projectKey, acceptance.lapsed).catch(() => null);
+  }
+
   const issues = {};
   if (includeIssues) {
     for (const i of ds.issues) {
@@ -244,6 +254,10 @@ export async function getAnalysis(accountId, projectKey, { refresh = false, incl
     windowLabel: windowLabel(ds.windowMonths === undefined ? 12 : ds.windowMonths),
     sources: { jiraRest: !isSample, teamworkGraph: ds.teamworkGraph || 'skipped' },
     ...result,
+    areas: acceptance.areas,
+    summary: acceptance.summary,
+    accepted: acceptance.accepted,
+    canAccept: !isSample,
     tasks,
     issues,
     people,

@@ -28,6 +28,7 @@ import ForgeReconciler, {
   Tag,
   TagGroup,
   Text,
+  Textfield,
   Tooltip,
   User,
   xcss,
@@ -130,6 +131,15 @@ const issueRow = xcss({
   borderBottomWidth: 'border.width',
   borderBottomStyle: 'solid',
   borderBottomColor: 'color.border',
+});
+const acceptedRow = xcss({
+  padding: 'space.150',
+  borderRadius: 'border.radius.200',
+  backgroundColor: 'color.background.neutral.subtle',
+  borderWidth: 'border.width',
+  borderStyle: 'solid',
+  borderColor: 'color.border',
+  ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered' },
 });
 const toolbarField = xcss({ width: '260px' });
 const accentBar = xcss({ height: '4px' });
@@ -338,7 +348,174 @@ function TaskProgress({ task, people }) {
 // Area detail
 // ---------------------------------------------------------------------------
 
-function AreaDetail({ area, data, onClose, onCreateTask, creating }) {
+// ---------------------------------------------------------------------------
+// Accepted risk: areas that are single-owner by design
+// ---------------------------------------------------------------------------
+
+const REVIEW_OPTIONS = [
+  { label: 'Remind me in 30 days', value: '30' },
+  { label: 'Remind me in 90 days', value: '90' },
+  { label: 'Remind me in 6 months', value: '180' },
+  { label: 'No review date', value: 'never' },
+];
+
+const LAPSE_TEXT = {
+  expired: 'its review date passed',
+  worsened: 'fewer people know it now than when it was marked',
+};
+
+function reviewLine(acceptance) {
+  if (!acceptance.until) return 'No review date';
+  const left = acceptance.daysLeft;
+  if (left === null || left === undefined) return 'Back on the map soon';
+  if (left === 0) return 'Back on the map today';
+  return `Back on the map in ${plural(left, 'day')}`;
+}
+
+/** The "this is expected" control inside the area detail. */
+function AcceptSection({ area, data, onAccept, onUnaccept, busy }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [period, setPeriod] = useState(REVIEW_OPTIONS[1]);
+  const [touched, setTouched] = useState(false);
+
+  const nameOf = (id) => (data.people[id] && data.people[id].displayName) || 'someone';
+  const invalid = touched && !reason.trim();
+
+  if (area.acceptance) {
+    return (
+      <Box xcss={panel}>
+        <Stack space="space.100">
+          <Inline space="space.100" alignBlock="center">
+            <Lozenge appearance="default">Expected</Lozenge>
+            <Text size="small" color="color.text.subtle">
+              {reviewLine(area.acceptance)}
+            </Text>
+          </Inline>
+          <Text>
+            <Strong>{`"${area.acceptance.reason}"`}</Strong>
+          </Text>
+          <Text size="small" color="color.text.subtle">
+            {`Marked by ${nameOf(area.acceptance.by)} · ${timeAgo(area.acceptance.at)}`}
+          </Text>
+          <Inline>
+            <Button appearance="subtle" isDisabled={busy} onClick={() => onUnaccept(area)}>
+              {busy ? 'Working…' : 'Put back on the map'}
+            </Button>
+          </Inline>
+        </Stack>
+      </Box>
+    );
+  }
+
+  if (!data.canAccept || area.status === 'COVERED') return null;
+
+  if (!open) {
+    return (
+      <Stack space="space.100">
+        <Text size="small" color="color.text.subtle">
+          Is one owner expected here? Some areas are held by one person by design: a contractor maintains them, they need a
+          licensed specialist, or they see a handful of issues a year.
+        </Text>
+        <Inline>
+          <Button appearance="subtle" onClick={() => setOpen(true)}>
+            This is expected
+          </Button>
+        </Inline>
+      </Stack>
+    );
+  }
+
+  return (
+    <Box xcss={panel}>
+      <Stack space="space.150">
+        <Text>
+          <Strong>Why is one owner expected here?</Strong>
+        </Text>
+        <Textfield
+          placeholder="Maintained by the vendor under contract"
+          value={reason}
+          maxLength={200}
+          onChange={(e) => {
+            setReason(e.target.value);
+            setTouched(true);
+          }}
+        />
+        {invalid ? (
+          <Text size="small" color="color.text.danger">
+            Add a short reason, so the next person knows why this is expected.
+          </Text>
+        ) : (
+          <Text size="small" color="color.text.subtlest">
+            Everyone who opens Keystone sees this reason.
+          </Text>
+        )}
+        <Select options={REVIEW_OPTIONS} value={period} onChange={setPeriod} spacing="compact" />
+        <Text size="small" color="color.text.subtle">
+          The area leaves the map and the headline count. It comes back on its review date, or sooner if fewer people know it.
+        </Text>
+        <Inline space="space.100">
+          <Button
+            appearance="primary"
+            isDisabled={busy || !reason.trim()}
+            onClick={() => onAccept(area, reason.trim(), period.value)}
+          >
+            {busy ? 'Saving…' : 'Mark as expected'}
+          </Button>
+          <Button appearance="subtle" isDisabled={busy} onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
+        </Inline>
+      </Stack>
+    </Box>
+  );
+}
+
+/** Collapsed list of areas marked as expected, under the main grid. */
+function AcceptedPanel({ data, onOpen }) {
+  const [open, setOpen] = useState(false);
+  const accepted = data.accepted || [];
+  if (!accepted.length) return null;
+  const nameOf = (id) => (data.people[id] && data.people[id].displayName) || 'someone';
+
+  return (
+    <Stack space="space.150">
+      <Inline space="space.100" alignBlock="center">
+        <Button appearance="subtle" iconBefore={open ? 'chevron-down' : 'chevron-right'} onClick={() => setOpen(!open)}>
+          {`Expected to have one owner (${accepted.length})`}
+        </Button>
+        <Text size="small" color="color.text.subtlest">
+          not counted in the figures above
+        </Text>
+      </Inline>
+      {open ? (
+        <Stack space="space.100">
+          {accepted.map((a) => (
+            <Pressable key={a.id} xcss={acceptedRow} onClick={() => onOpen(a.id)}>
+              <Stack space="space.050">
+                <Inline space="space.100" alignBlock="center" shouldWrap>
+                  <StatusLozenge status={a.status} />
+                  <Text>
+                    <Strong>{a.name}</Strong>
+                  </Text>
+                  <Text size="small" color="color.text.subtlest">
+                    {a.kindLabel}
+                  </Text>
+                </Inline>
+                <Text size="small">{`"${a.acceptance.reason}"`}</Text>
+                <Text size="small" color="color.text.subtle">
+                  {`${nameOf(a.acceptance.by)} · ${timeAgo(a.acceptance.at)} · ${reviewLine(a.acceptance)}`}
+                </Text>
+              </Stack>
+            </Pressable>
+          ))}
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+}
+
+function AreaDetail({ area, data, onClose, onCreateTask, creating, onAccept, onUnaccept, accepting }) {
   const [list, setList] = useState(null); // { title, keys }
   const { issues, people, isSample, tasks } = data;
   const task = tasks[area.id];
@@ -486,6 +663,19 @@ function AreaDetail({ area, data, onClose, onCreateTask, creating }) {
             </Stack>
 
             {task ? <TaskProgress task={task} people={people} /> : null}
+
+            {area.lapsedAcceptance ? (
+              <SectionMessage appearance="warning" title="Back on the map">
+                <Text>
+                  {`This area was marked as expected ("${area.lapsedAcceptance.reason}"), but ${
+                    LAPSE_TEXT[area.lapsedAcceptance.lapse] || 'the acceptance no longer holds'
+                  }, so Keystone is tracking it again.`}
+                </Text>
+              </SectionMessage>
+            ) : null}
+
+            <AcceptSection area={area} data={data} onAccept={onAccept} onUnaccept={onUnaccept} busy={accepting} />
+
             {isSample && area.status !== 'COVERED' ? (
               <SectionMessage appearance="discovery" title="Sample data is read-only">
                 <Text>
@@ -963,6 +1153,7 @@ function App() {
   const [filter, setFilter] = useState('ALL');
   const [openAreaId, setOpenAreaId] = useState(null);
   const [creating, setCreating] = useState(false);
+  const [accepting, setAccepting] = useState(false);
   const [showMethod, setShowMethod] = useState(false);
   const [showAbsence, setShowAbsence] = useState(false);
 
@@ -1015,7 +1206,11 @@ function App() {
     () => (data ? data.areas.filter((a) => filter === 'ALL' || a.status === filter) : []),
     [data, filter],
   );
-  const openArea = data && openAreaId ? data.areas.find((a) => a.id === openAreaId) : null;
+  // Accepted areas leave the grid but can still be opened from the list below it.
+  const openArea =
+    data && openAreaId
+      ? data.areas.find((a) => a.id === openAreaId) || (data.accepted || []).find((a) => a.id === openAreaId) || null
+      : null;
   // At-risk changes from the last 24 hours whose area is still at risk.
   const recentAlerts =
     data && data.alerts && data.alerts.feed
@@ -1045,6 +1240,37 @@ function App() {
       flag('Could not create the task', e.message, 'error');
     } finally {
       setCreating(false);
+    }
+  };
+
+  const acceptArea = async (area, reason, period) => {
+    setAccepting(true);
+    try {
+      await call('acceptArea', { projectKey, areaId: area.id, reason, period, status: area.status });
+      flag(
+        `${area.name} marked as expected`,
+        'It has left the figures above. Keystone puts it back on its review date, or sooner if fewer people know it.',
+      );
+      setOpenAreaId(null);
+      await load(false);
+    } catch (e) {
+      flag('Could not mark it as expected', e.message, 'error');
+    } finally {
+      setAccepting(false);
+    }
+  };
+
+  const unacceptArea = async (area) => {
+    setAccepting(true);
+    try {
+      await call('unacceptArea', { projectKey, areaId: area.id });
+      flag(`${area.name} is back on the map`, 'It counts towards the figures above again.');
+      setOpenAreaId(null);
+      await load(false);
+    } catch (e) {
+      flag('Could not put it back', e.message, 'error');
+    } finally {
+      setAccepting(false);
     }
   };
 
@@ -1198,7 +1424,14 @@ function App() {
           ) : null}
 
           {/* Grid or empty state */}
-          {data.areas.length === 0 ? (
+          {data.areas.length === 0 && (data.accepted || []).length ? (
+            <SectionMessage appearance="success" title="Every area is marked as expected">
+              <Text>
+                Nothing is being tracked right now. Each area below comes back on its review date, or sooner if fewer people
+                know it.
+              </Text>
+            </SectionMessage>
+          ) : data.areas.length === 0 ? (
             <EmptyState
               header="Not enough history to map coverage yet"
               description={`${data.verdict.message || 'No areas could be computed.'} Seed labelled demo issues into this project, or explore the built-in sample data.`}
@@ -1217,6 +1450,8 @@ function App() {
               ))}
             </Inline>
           )}
+
+          <AcceptedPanel data={data} onOpen={setOpenAreaId} />
 
           {/* Show the working */}
           <Stack space="space.150">
@@ -1256,7 +1491,16 @@ function App() {
 
       <ModalTransition>
         {openArea ? (
-          <AreaDetail area={openArea} data={data} onClose={() => setOpenAreaId(null)} onCreateTask={createTask} creating={creating} />
+          <AreaDetail
+            area={openArea}
+            data={data}
+            onClose={() => setOpenAreaId(null)}
+            onCreateTask={createTask}
+            creating={creating}
+            onAccept={acceptArea}
+            onUnaccept={unacceptArea}
+            accepting={accepting}
+          />
         ) : null}
       </ModalTransition>
     </Stack>

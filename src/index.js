@@ -12,6 +12,7 @@
 import Resolver from '@forge/resolver';
 import { getAnalysis, getProjects, getWeights, setWeights, clearCachedDataset, canEditWeights } from './service.js';
 import { createKnowledgeTask } from './actions/tasks.js';
+import { acceptArea, unacceptArea } from './actions/accept.js';
 import { seedDemo, removeDemo, getDemoState } from './actions/demo.js';
 import { getIssueCoverage, assignForCover } from './actions/issue.js';
 import { getAlertState, setAlertWatch, onIssueEvent, runCheck } from './alerts.js';
@@ -66,6 +67,17 @@ resolver.define(
   safe(({ projectKey, areaId, suggestedAccountId }, context) =>
     createKnowledgeTask(who(context), { projectKey, areaId, suggestedAccountId }),
   ),
+);
+
+resolver.define(
+  'acceptArea',
+  safe(({ projectKey, areaId, reason, period, status }, context) =>
+    acceptArea(who(context), { projectKey, areaId, reason, period, status }),
+  ),
+);
+resolver.define(
+  'unacceptArea',
+  safe(({ projectKey, areaId }, context) => unacceptArea(who(context), { projectKey, areaId })),
 );
 
 resolver.define('seedDemo', safe(({ projectKey }, context) => seedDemo(who(context), projectKey)));
