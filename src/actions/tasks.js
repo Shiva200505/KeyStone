@@ -13,6 +13,43 @@ import { buildDescription } from './description.js';
 export { KNOWLEDGE_TASK_LABEL as TASK_LABEL } from '../engine/analyze.js';
 import { KNOWLEDGE_TASK_LABEL as TASK_LABEL, taskSnapshot } from '../engine/analyze.js';
 
+/**
+ * Create an issue with the fields every project accepts (`base`) plus the ones
+ * some create screens hide (`optional`: assignee, due date, component, parent).
+ * If Jira rejects an optional field, retry without it and report what was dropped.
+ */
+export async function createIssue(base, optional) {
+  try {
+    return { created: await jiraPost(route`/rest/api/3/issue`, { fields: { ...base, ...optional } }), dropped: [] };
+  } catch (e) {
+    if (!(e instanceof JiraError) || e.status !== 400) throw e;
+    const keep = { ...optional };
+    const dropped = [];
+    const errs = (e.detail && e.detail.errors) || {};
+    for (const f of Object.keys(optional)) {
+      if (errs[f] || Object.keys(errs).length === 0) {
+        delete keep[f];
+        dropped.push(f);
+      }
+    }
+    return { created: await jiraPost(route`/rest/api/3/issue`, { fields: { ...base, ...keep } }), dropped };
+  }
+}
+
+/** Labels for a Keystone task on an area: never counted as coverage, and removed with demo data. */
+export function taskLabels(area, ...extra) {
+  const labels = [TASK_LABEL, ...extra];
+  if (area.kind === 'label') labels.push(area.name);
+  if (area.kind === 'label' && DEMO_LABELS.includes(area.name)) labels.push(DEMO_LABEL);
+  return labels;
+}
+
+/** Component or epic of the area, so the task shows up where the area's work does. */
+export const areaPlacement = (area) => ({
+  ...(area.kind === 'component' ? { components: [{ name: area.name }] } : {}),
+  ...(area.kind === 'epic' && area.ref ? { parent: { key: area.ref } } : {}),
+});
+
 export async function createKnowledgeTask(accountId, { projectKey, areaId, suggestedAccountId }) {
   if (projectKey === SAMPLE_PROJECT_KEY) {
     return {
@@ -40,9 +77,7 @@ export async function createKnowledgeTask(accountId, { projectKey, areaId, sugge
   const type = await taskIssueType(projectKey);
   if (!type) return { ok: false, message: 'This project has no standard issue type Keystone can use for a task.' };
 
-  const labels = [TASK_LABEL];
-  if (area.kind === 'label') labels.push(area.name);
-  if (area.kind === 'label' && DEMO_LABELS.includes(area.name)) labels.push(DEMO_LABEL);
+  const labels = taskLabels(area);
 
   const base = {
     project: { key: projectKey },
@@ -53,27 +88,10 @@ export async function createKnowledgeTask(accountId, { projectKey, areaId, sugge
   };
   const optional = {
     assignee: { accountId: area.ownerAccountId },
-    ...(area.kind === 'component' ? { components: [{ name: area.name }] } : {}),
-    ...(area.kind === 'epic' && area.ref ? { parent: { key: area.ref } } : {}),
+    ...areaPlacement(area),
   };
 
-  let created;
-  const dropped = [];
-  try {
-    created = await jiraPost(route`/rest/api/3/issue`, { fields: { ...base, ...optional } });
-  } catch (e) {
-    if (!(e instanceof JiraError) || e.status !== 400) throw e;
-    // Some projects hide fields from the create screen; retry one field at a time.
-    const keep = { ...optional };
-    const errs = (e.detail && e.detail.errors) || {};
-    for (const f of Object.keys(optional)) {
-      if (errs[f] || Object.keys(errs).length === 0) {
-        delete keep[f];
-        dropped.push(f);
-      }
-    }
-    created = await jiraPost(route`/rest/api/3/issue`, { fields: { ...base, ...keep } });
-  }
+  const { created, dropped } = await createIssue(base, optional);
 
   if (suggestion) {
     // Add the suggested person as a watcher so they see the task. Best effort.

@@ -275,6 +275,13 @@ export async function removeDemo(accountId, projectKey) {
   const tasks = await getTaskRecords(projectKey);
   for (const [areaId, t] of Object.entries(tasks)) if (keys.has(t.issueKey)) delete tasks[areaId];
   await kvs.set(tasksKey(projectKey), tasks);
+  // ...and pairing and handover tasks (same keys as actions/growth.js; imported by name there, inlined here to avoid an import cycle).
+  for (const key of [`pairing:${projectKey}`, `handover:${projectKey}`]) {
+    const records = (await kvs.get(key).catch(() => null)) || {};
+    const before = Object.keys(records).length;
+    for (const [areaId, r] of Object.entries(records)) if (keys.has(r.issueKey)) delete records[areaId];
+    if (Object.keys(records).length !== before) await kvs.set(key, records);
+  }
 
   await clearCachedDataset(accountId, projectKey);
   return {

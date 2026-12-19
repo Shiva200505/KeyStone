@@ -160,7 +160,7 @@ export async function getTaskRecords(projectKey) {
   return (await kvs.get(tasksKey(projectKey)).catch(() => null)) || {};
 }
 
-async function withLiveTaskStatus(records) {
+export async function withLiveTaskStatus(records) {
   const keys = Object.values(records).map((r) => r.issueKey);
   if (!keys.length) return {};
   const live = {};

@@ -5,7 +5,7 @@
 ![Atlassian Forge](https://img.shields.io/badge/Atlassian-Forge-0052CC?logo=atlassian&logoColor=white)
 ![Jira](https://img.shields.io/badge/Jira-Cloud-0052CC?logo=jira&logoColor=white)
 ![Rovo agent + MCP](https://img.shields.io/badge/Rovo-agent%20%2B%20MCP-6554C0)
-![Tests](https://img.shields.io/badge/tests-37%20passing-36B37E)
+![Tests](https://img.shields.io/badge/tests-52%20passing-36B37E)
 ![Egress](https://img.shields.io/badge/egress-none-36B37E)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
@@ -51,6 +51,15 @@ Built for **Atlassian Codegeist 2026**, category *Apps for Business Teams*.
   of the area and marks it **Improving** once the second person builds a real share of it.
 - **Plan for an absence.** Pick who is going to be away (people are listed alphabetically, never ranked) and see the
   areas that depend on them, the open work that would wait, and who could cover each one.
+- **Pairing plan.** For each fragile area, two pairing sessions on a real open issue: first the owner drives, then a
+  week later the second person drives with the owner reviewing. Sessions fall on working days and nobody is booked
+  twice on one day. One click schedules it as a Jira task, due on the first session, with the owner watching.
+- **Documentation nudges.** When an issue in an at-risk area is assigned to the only person who knows it, the issue
+  panel asks for a 15-minute handover note or a short screen recording, and creates a templated task in one click.
+  It asks once per area, then shows the note's status. Areas can also request one from the page.
+- **Onboarding risk matrix.** Areas by how widely they are known and how much open work they have. Pick who is
+  joining and Keystone recommends up to three areas where they would spread knowledge fastest, each with a first
+  issue (never taken from anyone but the area's owner) and the owner as mentor.
 - **Knowledge cover panel** on every issue. It shows the issue's area and who it depends on, and offers a one-click
   *Assign to* the suggested second person.
 - **At-risk alerts.** A Jira administrator switches alerts on per project. Issue changes schedule a coverage check about
@@ -85,7 +94,10 @@ unit tested.
    the lighter current load (open assigned issues), then to someone on the same team, then by name.
 5. **Before and after.** A created task stores a snapshot of the area (status, contributors, top share and the
    suggested person's share), which the page shows next to the live numbers.
-6. **Alerts.** [`src/engine/alerts.js`](src/engine/alerts.js) compares each check with the previous one. An area alerts
+6. **Plans.** [`src/engine/growth.js`](src/engine/growth.js) turns the map into pairing sessions, handover requests and
+   onboarding picks. The pairing scheduler is deterministic for a given day: it books the most fragile areas first,
+   on working days, and never puts the same person in two sessions on one day.
+7. **Alerts.** [`src/engine/alerts.js`](src/engine/alerts.js) compares each check with the previous one. An area alerts
    only when it is newly AT RISK, still has open work and has at least 3 issues behind it, so a single new issue never
    sends an email. The first check after alerts are switched on is a silent baseline.
 
@@ -93,8 +105,8 @@ unit tested.
 
 | Forge module | What it does | Codegeist bonus track |
 | --- | --- | --- |
-| `jira:globalPage` (UI Kit) | Coverage map, exposure headline, area detail, *Plan for an absence*, tasks, alerts panel, demo data, method panel | - |
-| `jira:issueContext` (UI Kit) | *Knowledge cover* panel on every issue | - |
+| `jira:globalPage` (UI Kit) | Coverage map, exposure headline, area detail, *Plan for an absence*, pairing plan, onboarding matrix, tasks, alerts panel, demo data, method panel | - |
+| `jira:issueContext` (UI Kit) | *Knowledge cover* panel on every issue, with the handover-note nudge | - |
 | `trigger` + `consumer` (Forge events queue) | At-risk alerts: issue events schedule a debounced coverage check | - |
 | `rovo:agent` + 5 `action`s | The Keystone agent in Rovo chat | Agents |
 | `rovo:mcp` | The same five actions as MCP tools | Atlassian MCP |
@@ -125,6 +137,7 @@ src/service.js              Shared computation, KVS cache, settings, permission 
 src/alerts.js               At-risk alerts: watch settings, debounced check, locking, Jira email
 src/engine/analyze.js       Pure scoring engine
 src/engine/alerts.js        Pure alert rules and the email text
+src/engine/growth.js        Pure pairing, handover and onboarding plans
 src/engine/sample.js        Built-in fictional sample dataset (Northwind Payments)
 src/jira/fetch.js           Jira REST: search/jql, bulk changelog, comments, users
 src/jira/normalise.js       Raw Jira payload -> compact dataset (pure)
@@ -132,6 +145,7 @@ src/twg/teams.js            Teamwork Graph enrichment with silent fallback
 src/actions/tasks.js        Create a knowledge-sharing task
 src/actions/description.js  Atlassian Document Format body for the task (pure)
 src/actions/issue.js        Knowledge cover for a single issue, and assignment
+src/actions/growth.js       Schedule pairing, request handover notes, onboarding plans and assignment
 src/actions/demo.js         Seed and remove labelled demo issues
 src/actions/demo-data.js    The demo issue set
 src/rovo/actions.js         Rovo actions, also exposed as MCP tools
@@ -176,16 +190,20 @@ are not, or the graph is not enabled on the site, Keystone falls back to Jira RE
 1. In Jira, open **Apps → Keystone**. The page opens on your most recently active project.
 2. If the project has little history, choose **Sample: Northwind Payments (fictional)** in the project picker. It runs
    the same engine on a fictional eight-person team.
-3. To try the full loop on real data, pick a project you administer and click **Seed demo issues**. Click an at-risk
+3. To try the full loop on real data, pick a project you administer and click **Seed demo issues** (27 issues, spread
+   across you and at least one teammate who can be assigned issues there). Click an at-risk
    area, then **Create knowledge-sharing task**. **Remove demo issues** deletes only issues labelled `keystone-demo`
    (and tasks created on demo areas), after asking you to confirm.
 4. Click **Plan for an absence**, pick a person, and see what their leave would uncover.
 5. Open an issue in a thin or at-risk area. Under **Apps**, expand **Knowledge cover** and use **Assign to** the
    suggested person. The panel and the coverage map update at once.
-6. As a Jira administrator, click **Email me when an area becomes at risk**. Create three issues in a new component
+6. Click **Pairing plan** to see two proposed sessions per fragile area, and **Schedule** one. Click **Onboarding**,
+   pick who is joining, and **Assign** them a first issue. On an issue the only expert holds, the panel asks for a
+   handover note.
+7. As a Jira administrator, click **Email me when an area becomes at risk**. Create three issues in a new component
    handled by one person: about 20 seconds later Jira sends the alert and the page shows the banner. Outgoing mail
    must be enabled on the site.
-7. In Rovo chat, pick the **Keystone** agent and ask *"Where are we thinnest in project XYZ?"*, *"What happens if I am
+8. In Rovo chat, pick the **Keystone** agent and ask *"Where are we thinnest in project XYZ?"*, *"What happens if I am
    away next week?"*, *"Who should take XYZ-12?"* or *"Create a knowledge-sharing task for payments"*. Use `sample`
    as the project to query the sample data.
 
@@ -198,8 +216,8 @@ be assigned issues in the project. With only one person on the site, use the sam
 npm test
 ```
 
-37 unit tests run on `node:test` with no Forge runtime: the scoring engine, the Jira payload normaliser, the task
-description, the demo data and the alert rules.
+52 unit tests run on `node:test` with no Forge runtime: the scoring engine, the Jira payload normaliser, the task
+descriptions, the demo data, the alert rules and the pairing, handover and onboarding plans.
 
 ## Privacy and security
 

@@ -6,6 +6,8 @@
 import { route } from '@forge/api';
 import { getAnalysis, patchCachedIssue } from '../service.js';
 import { issueNudge, STATUS } from '../engine/analyze.js';
+import { needsHandover } from '../engine/growth.js';
+import { handoverFor } from './growth.js';
 import { normaliseIssue } from '../jira/normalise.js';
 import { jiraGet, jiraPut } from '../jira/fetch.js';
 
@@ -35,8 +37,12 @@ export async function getIssueCoverage(accountId, { issueKey, projectKey }) {
   ]);
   const nudge = issueNudge(analysis, live.issue);
   const task = nudge.area ? analysis.tasks[nudge.area.id] || null : null;
+  const handover = nudge.area && nudge.area.status !== STATUS.COVERED ? await handoverFor(projectKey, nudge.area.id) : null;
   return {
     ...nudge,
+    viewerIsOwner: Boolean(nudge.area && nudge.area.ownerAccountId === accountId),
+    askHandover: needsHandover(nudge, handover),
+    handover: handover ? { issueKey: handover.issueKey, status: handover.status || null, statusCategory: handover.statusCategory || null } : null,
     issueKey,
     projectKey,
     assigneeName: nameOf(nudge.assignee, analysis, live.people),
