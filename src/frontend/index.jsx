@@ -1608,7 +1608,6 @@ function App() {
     data && openAreaId
       ? data.areas.find((a) => a.id === openAreaId) || (data.accepted || []).find((a) => a.id === openAreaId) || null
       : null;
-  const openArea = data && openAreaId ? data.areas.find((a) => a.id === openAreaId) : null;
   // Areas whose latest change (the feed is newest first) is an at-risk alert from the
   // last 24 hours and that are still at risk. One line per area, however often it flipped.
   const recentAlerts = [];
