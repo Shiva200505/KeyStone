@@ -1,7 +1,6 @@
 # Codegeist 2026 submission kit: Keystone
 
-Working drafts for the Devpost form and the video. Replace every `<...>` before submitting, and re-check the rules at
-https://codegeist2026.devpost.com/rules.
+Final text for the Devpost form and the video script. Rules: https://codegeist2026.devpost.com/rules.
 
 ## Devpost fields
 
@@ -11,7 +10,7 @@ https://codegeist2026.devpost.com/rules.
 
 **Category:** Apps for Business Teams
 
-**Bonus prizes entered:** Agents · Atlassian MCP · Teamwork Graph · Marketplace (only if the listing or review ticket exists)
+**Bonus prizes entered:** Agents · Atlassian MCP · Teamwork Graph
 
 ### Inspiration
 
@@ -19,8 +18,6 @@ Over time, areas of work drift towards single owners. Someone fixes a component 
 to them, and before long they are the only person who knows it. Nobody decides this. On every Jira screen, that person
 looks the same as someone on a well-covered team. Managers find out only when that person goes on holiday or
 resigns and work stalls.
-
-<Quote from a practising manager you spoke to, with their role and permission.>
 
 ### What it does
 
@@ -124,7 +121,19 @@ Keystone measures demonstrated coverage, so it is accurate the day it is install
 
 ### What we learned
 
-<Your own words.>
+- **Coverage is about evidence, not headcount.** Counting people per area calls an area "covered" even when one person
+  still does almost all of the work. The top-share rule, and a "low evidence" label for areas with fewer than three
+  issues, keep the map honest.
+- **A metric changes behaviour, so it has to be hard to game.** Once Keystone could create knowledge-sharing tasks, the
+  obvious shortcut was letting those tasks count as coverage. We excluded them, and we compare before and after, so the
+  only way to improve a score is for a second person to actually do the work.
+- **Plans need to be checked the way a person would read them.** Seen side by side, the pairing plan and the onboarding
+  plan once gave the same issue to two different people, and onboarding sent a new joiner back to an area they had
+  already started. Testing against the live site, not just unit tests, caught both.
+- **Empty sites shape the design.** Judges, trial users and new teams start with almost no history. The issue-type
+  fallback, the fictional sample team and the seed/remove button exist because a blank map teaches nothing.
+- **Forge rewards keeping the logic pure.** One pure engine behind the page, the issue panel, Rovo and MCP meant every
+  surface gave the same answer and could be tested with no Forge runtime.
 
 ### What's next
 
@@ -143,7 +152,6 @@ Jira (REST API reads and writes), Rovo (agent and actions), Teamwork Graph (`req
 | Agents | `rovo:agent` `keystone-agent` with actions `keystone-thinnest-areas`, `keystone-away-impact`, `keystone-suggest-cover`, `keystone-issue-advice` ("who should take PAY-123?") and `keystone-create-task` (`CREATE`, user-confirmed) (manifest.yml). Video 2:20. |
 | Atlassian MCP | `rovo:mcp` `keystone-mcp` exposing the same five actions as tools (manifest.yml). |
 | Teamwork Graph | `src/twg/teams.js`: `api.asUser().requestTeamworkGraph` with curated query `atlassianUserInTeams`, scopes `read:graph:user:atlassian`, `read:graph:team:atlassian`. |
-| Marketplace | <listing link or review ticket> |
 
 ### Install link and testing instructions
 
@@ -170,7 +178,7 @@ configuring: no API keys, no external services, and no data leaves the judge's s
    new label, all assigned to one person; about 20 seconds later the page shows a "newly at risk" banner and Jira emails
    you (the site's outgoing mail must be enabled).
 5. **Rovo:** in Rovo chat choose the **Keystone** agent and ask *"Where are we thinnest in sample?"*, *"What happens if
-   Priya is away in sample?"* or *"Who should cover payments in <your project key>?"*. The same five tools are exposed
+   Priya is away in sample?"* or *"Who should cover payments in PAY?"* (use your own project key). The same five tools are exposed
    through the `keystone-mcp` MCP server.
 6. **Clean up:** click **Remove demo issues**. It deletes only issues labelled `keystone-demo` and Keystone's own tasks
    on demo areas, after asking you to confirm.
