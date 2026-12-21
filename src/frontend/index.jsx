@@ -747,26 +747,28 @@ function AreaDetail({ area, data, onClose, onCreateTask, creating, onAccept, onU
 
 function AbsencePanel({ data, isSample, onOpenArea, onClose }) {
   const [personId, setPersonId] = useState(null);
+  // Areas marked as expected to have one owner still matter when that owner is away.
+  const allAreas = useMemo(() => [...data.areas, ...(data.accepted || [])], [data]);
 
   // Everyone who has worked in at least one area, alphabetically. Never ranked.
   const options = useMemo(() => {
     const ids = new Set();
-    for (const a of data.areas) for (const c of a.contributors) ids.add(c.accountId);
+    for (const a of allAreas) for (const c of a.contributors) ids.add(c.accountId);
     return [...ids]
       .map((id) => data.people[id])
       .filter((p) => p && p.kind !== 'app')
       .sort((a, b) => a.displayName.localeCompare(b.displayName))
       .map((p) => ({ label: p.displayName, value: p.accountId }));
-  }, [data]);
+  }, [data, allAreas]);
 
   const person = personId ? data.people[personId] : null;
-  const held = personId ? data.areas.filter((a) => a.ownerAccountId === personId && a.status !== 'COVERED') : [];
+  const held = personId ? allAreas.filter((a) => a.ownerAccountId === personId && a.status !== 'COVERED') : [];
   const stillCovered = personId
-    ? data.areas.filter((a) => a.status === 'COVERED' && a.contributors.some((c) => c.accountId === personId))
+    ? allAreas.filter((a) => a.status === 'COVERED' && a.contributors.some((c) => c.accountId === personId))
     : [];
   const waiting = new Set();
   for (const a of held) for (const k of a.openIssueKeys) waiting.add(k);
-  const needTask = held.filter((a) => !(data.tasks[a.id] && data.tasks[a.id].statusCategory !== 'done'));
+  const needTask = held.filter((a) => !a.acceptance && !(data.tasks[a.id] && data.tasks[a.id].statusCategory !== 'done'));
 
   return (
     <Box xcss={panel}>
@@ -811,9 +813,17 @@ function AbsencePanel({ data, isSample, onOpenArea, onClose }) {
                 } mostly on them would have little or no cover, with ${plural(waiting.size, 'open issue')} waiting`}
               >
                 <Text>
-                  {needTask.length
-                    ? `${plural(needTask.length, 'area')} ${needTask.length === 1 ? 'has' : 'have'} no knowledge-sharing task yet. Open an area to create one before the leave starts.`
-                    : 'Every one of these areas already has a knowledge-sharing task in progress.'}
+                  {`${
+                    needTask.length
+                      ? `${plural(needTask.length, 'area')} ${needTask.length === 1 ? 'has' : 'have'} no knowledge-sharing task yet. Open an area to create one before the leave starts.`
+                      : held.some((a) => a.acceptance)
+                        ? ''
+                        : 'Every one of these areas already has a knowledge-sharing task in progress.'
+                  }${
+                    held.some((a) => a.acceptance)
+                      ? `${needTask.length ? ' ' : ''}Areas marked as expected to have one owner are listed too: agree who covers them while they are away.`
+                      : ''
+                  }`}
                 </Text>
               </SectionMessage>
               <DynamicTable
@@ -840,7 +850,19 @@ function AbsencePanel({ data, isSample, onOpenArea, onClose }) {
                           </Button>
                         ),
                       },
-                      { key: 'status', content: <StatusLozenge status={a.status} /> },
+                      {
+                        key: 'status',
+                        content: a.acceptance ? (
+                          <Inline space="space.050" alignBlock="center">
+                            <StatusLozenge status={a.status} />
+                            <Tooltip content={`Marked as expected: ${a.acceptance.reason}`}>
+                              <Lozenge>Expected</Lozenge>
+                            </Tooltip>
+                          </Inline>
+                        ) : (
+                          <StatusLozenge status={a.status} />
+                        ),
+                      },
                       { key: 'share', content: <Text>{pct(a.topShare)}</Text> },
                       { key: 'open', content: <Text>{plural(a.openIssueKeys.length, 'issue')}</Text> },
                       {

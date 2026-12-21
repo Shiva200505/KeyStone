@@ -35,7 +35,13 @@ export async function getIssueCoverage(accountId, { issueKey, projectKey }) {
     getAnalysis(accountId, projectKey, { includeIssues: false }),
     liveIssue(issueKey),
   ]);
-  const nudge = issueNudge(analysis, live.issue);
+  let nudge = issueNudge(analysis, live.issue);
+  if (nudge.state === 'none' && analysis.accepted && analysis.accepted.length) {
+    // The issue's area is marked as expected to have one owner: say so instead of "no information".
+    const hit = issueNudge({ ...analysis, areas: analysis.accepted }, live.issue);
+    const area = hit.area && analysis.accepted.find((a) => a.id === hit.area.id);
+    if (area) nudge = { state: 'accepted', area: hit.area, acceptance: { reason: area.acceptance.reason, until: area.acceptance.until || null } };
+  }
   const task = nudge.area ? analysis.tasks[nudge.area.id] || null : null;
   const handover = nudge.area && nudge.area.status !== STATUS.COVERED ? await handoverFor(projectKey, nudge.area.id) : null;
   return {

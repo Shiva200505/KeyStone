@@ -181,6 +181,17 @@ function Body({ data, busy, onAssign, onHandover }) {
           <Text>{`${data.area.statusReason} Anyone on the team can pick this up.`}</Text>
         </Stack>
       );
+    case 'accepted':
+      return (
+        <Stack space="space.150">
+          <AreaLine area={data.area} />
+          <Text>{`${data.area.name} is marked as expected to have one owner: ${data.acceptance.reason}${
+            /[.!?]$/.test(data.acceptance.reason) ? '' : '.'
+          } ${data.area.ownerName} handles it, and Keystone will raise it again ${
+            data.acceptance.until ? `on ${new Date(data.acceptance.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'if it gets worse'
+          }.`}</Text>
+        </Stack>
+      );
     case 'task':
       return <Text>This is a Keystone task (knowledge sharing, pairing or a handover note). It does not count towards coverage until the work it describes is done in the area itself.</Text>;
     default:

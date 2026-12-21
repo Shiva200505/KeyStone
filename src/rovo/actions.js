@@ -44,13 +44,14 @@ async function resolveProject(payload) {
 }
 
 /** Match an area by name: exact, then contains, then contained in the question. */
-function findArea(analysis, raw) {
+function findArea(analysis, raw, { includeAccepted = false } = {}) {
   const q = String(raw || '').trim().toLowerCase();
   if (!q) return null;
+  const areas = includeAccepted ? [...analysis.areas, ...(analysis.accepted || [])] : analysis.areas;
   return (
-    analysis.areas.find((a) => a.name.toLowerCase() === q) ||
-    analysis.areas.find((a) => a.name.toLowerCase().includes(q)) ||
-    analysis.areas.find((a) => q.includes(a.name.toLowerCase())) ||
+    areas.find((a) => a.name.toLowerCase() === q) ||
+    areas.find((a) => a.name.toLowerCase().includes(q)) ||
+    areas.find((a) => q.includes(a.name.toLowerCase())) ||
     null
   );
 }
@@ -95,6 +96,7 @@ const areaLineFor = (analysis) => (a) => ({
   why: a.statusReason,
   suggestedCover: a.suggestion ? { person: a.suggestion.displayName, reason: a.suggestion.reason } : null,
   knowledgeSharingTask: taskLine(analysis.tasks && analysis.tasks[a.id]),
+  ...(a.acceptance ? { markedAsExpected: { reason: a.acceptance.reason, reviewDate: a.acceptance.until || 'none' } } : {}),
 });
 
 function header(analysis, assumed) {
@@ -111,6 +113,18 @@ function header(analysis, assumed) {
     note:
       'Keystone ranks how well areas are covered, not how people perform. Only issues the asking user can see are included.',
     ...(analysis.verdict.message ? { caveat: analysis.verdict.message } : {}),
+    ...(analysis.accepted && analysis.accepted.length
+      ? {
+          areasMarkedAsExpected: analysis.accepted.map((a) => ({
+            area: a.name,
+            status: a.status === 'AT_RISK' ? 'at risk' : a.status === 'THIN' ? 'thin' : 'covered',
+            owner: a.ownerName,
+            reason: a.acceptance.reason,
+          })),
+          expectedNote:
+            'A person marked these areas as expected to have one owner, so they are left out of the counts above until their review date, or sooner if they get worse.',
+        }
+      : {}),
   };
 }
 
@@ -158,7 +172,8 @@ export async function awayImpactAction(payload, context) {
     }
 
     const name = (analysis.people[personId] && analysis.people[personId].displayName) || 'This person';
-    const { sole, concentrated } = awayImpact(analysis, personId);
+    // Areas marked as expected to have one owner still need cover while that owner is away.
+    const { sole, concentrated } = awayImpact({ ...analysis, areas: [...analysis.areas, ...(analysis.accepted || [])] }, personId);
     const openDetail = (a) =>
       a.openIssueKeys.slice(0, 8).map((k) => `${k}: ${(analysis.issues[k] && analysis.issues[k].summary) || ''}`);
 
@@ -183,7 +198,7 @@ export async function suggestCoverAction(payload, context) {
     const project = await resolveProject(payload);
     if (project.error) return { error: project.error };
     const analysis = await getAnalysis(accountIdFrom(payload, context), project.key, { includeIssues: false });
-    const area = findArea(analysis, payload && payload.area);
+    const area = findArea(analysis, payload && payload.area, { includeAccepted: true });
     if (!area) {
       return {
         ...header(analysis, project.assumed),
@@ -234,6 +249,13 @@ export async function createTaskAction(payload, context) {
     }
     const accountId = accountIdFrom(payload, context);
     const analysis = await getAnalysis(accountId, project.key, { includeIssues: false });
+    const accepted = findArea({ areas: analysis.accepted || [] }, payload && payload.area);
+    if (accepted && !findArea(analysis, payload && payload.area)) {
+      return {
+        ...header(analysis, project.assumed),
+        error: `${accepted.name} is marked as expected to have one owner ("${accepted.acceptance.reason}"), so Keystone did not create a task. Put it back on the map from the Keystone page first if that has changed.`,
+      };
+    }
     const area = findArea(analysis, payload && payload.area);
     if (!area) {
       return {
@@ -315,6 +337,14 @@ export async function issueCoverAction(payload, context) {
     const base = { issue: issueKey, project: projectKey };
     const area = res.area;
     switch (res.state) {
+      case 'accepted':
+        return {
+          ...base,
+          area: area.name,
+          status: area.status,
+          owner: area.ownerName,
+          answer: `${area.name} is marked as expected to have one owner ("${res.acceptance.reason}"), so ${area.ownerName} taking this issue is fine. Keystone raises it again at its review date, or sooner if it gets worse.`,
+        };
       case 'nudge':
         return {
           ...base,

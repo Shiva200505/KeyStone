@@ -144,7 +144,8 @@ export async function schedulePairing(accountId, { projectKey, areaId }) {
 export async function createHandover(accountId, { projectKey, areaId, fromIssueKey }) {
   if (projectKey === SAMPLE_PROJECT_KEY) return READ_ONLY;
   const analysis = await getAnalysis(accountId, projectKey);
-  const area = analysis.areas.find((a) => a.id === areaId);
+  // A handover note is most useful exactly where one owner is expected, so accepted areas count too.
+  const area = [...analysis.areas, ...(analysis.accepted || [])].find((a) => a.id === areaId);
   if (!area) return { ok: false, message: 'That area is no longer in the latest analysis. Refresh and try again.' };
   if (area.status === STATUS.COVERED) return { ok: false, message: `${area.name} is already shared across several people.` };
 

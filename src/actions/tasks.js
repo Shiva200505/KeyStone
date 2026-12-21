@@ -60,7 +60,8 @@ export async function createKnowledgeTask(accountId, { projectKey, areaId, sugge
   }
 
   const analysis = await getAnalysis(accountId, projectKey);
-  const area = analysis.areas.find((a) => a.id === areaId);
+  // Areas marked as expected to have one owner can still get a task.
+  const area = [...analysis.areas, ...(analysis.accepted || [])].find((a) => a.id === areaId);
   if (!area) return { ok: false, message: 'That area is no longer in the latest analysis. Refresh and try again.' };
 
   const existing = (await getTaskRecords(projectKey))[areaId];
