@@ -5,7 +5,7 @@
 ![Atlassian Forge](https://img.shields.io/badge/Atlassian-Forge-0052CC?logo=atlassian&logoColor=white)
 ![Jira](https://img.shields.io/badge/Jira-Cloud-0052CC?logo=jira&logoColor=white)
 ![Rovo agent + MCP](https://img.shields.io/badge/Rovo-agent%20%2B%20MCP-6554C0)
-![Tests](https://img.shields.io/badge/tests-52%20passing-36B37E)
+![Tests](https://img.shields.io/badge/tests-62%20passing-36B37E)
 ![Egress](https://img.shields.io/badge/egress-none-36B37E)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
@@ -71,6 +71,10 @@ Built for **Atlassian Codegeist 2026**, category *Apps for Business Teams*.
 - **Teamwork Graph.** Team membership breaks ties in the suggestion rule, with a silent fallback to Jira REST.
 - **Demo data.** Seed a realistic set of labelled issues into a project you administer, and remove them again in one
   click. A fictional sample project, *Northwind Payments*, works with no Jira data at all.
+- **Accepted risk.** Some areas are held by one person by design (a vendor integration, a licensed specialist). Mark
+  one as expected, with a reason and a review date, and it leaves the map and the headline. It is listed separately
+  with who marked it and why, still appears in absence planning and on its issues, and comes back on its review date,
+  or sooner if fewer people know it.
 - **Admin-only weights.** A Jira administrator can tune the contribution weights; everyone else sees them read-only.
 
 ## How it works
@@ -216,7 +220,7 @@ be assigned issues in the project. With only one person on the site, use the sam
 npm test
 ```
 
-52 unit tests run on `node:test` with no Forge runtime: the scoring engine, the Jira payload normaliser, the task
+62 unit tests run on `node:test` with no Forge runtime: the scoring engine, the Jira payload normaliser, the task
 descriptions, the demo data, the alert rules and the pairing, handover and onboarding plans.
 
 ## Privacy and security

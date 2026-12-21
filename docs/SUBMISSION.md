@@ -59,6 +59,10 @@ people know.
   joining and Keystone recommends up to three areas where they would spread knowledge fastest, each with a first issue
   (never one taken from anyone but the area's owner) and the owner as mentor, spread so one expert is not asked to
   mentor everything. One click assigns it.
+- **Accepted risk:** some areas are held by one person by design. Anyone can mark one as expected, with a reason and a
+  review date, so the map stays about risks the team can act on. Nothing is hidden for good: the area is listed
+  separately with who marked it and why, still shows up when planning an absence and on its issues, and comes back on
+  its review date, or as soon as fewer people know it than when it was accepted.
 - A Rovo agent answers "Where are we thinnest?", "What happens if Priya is away?" and "Who should cover payments?"
   using the same computation, and can create the knowledge-sharing task itself (Rovo asks the user to confirm
   first). The same five tools are exposed through an MCP server.
@@ -77,7 +81,7 @@ Keystone measures demonstrated coverage, so it is accurate the day it is install
   unavailable, Keystone degrades to Jira REST without an error.
 - **Rovo**: `rovo:agent` with five `action` modules (four `GET`, one `CREATE` that writes the Jira task after the
   user confirms), plus a `rovo:mcp` server exposing the same actions as tools.
-- A pure, unit-tested engine (52 tests, including one that checks the story the demo data tells) shared by the page, the agent and the MCP tools.
+- A pure, unit-tested engine (62 tests, including one that checks the story the demo data tells) shared by the page, the agent and the MCP tools.
 - Pairing, handover and onboarding plans are pure functions too (`src/engine/growth.js`): the scheduler is deterministic
   for a given day, so the tests pin exact dates and check that nobody is double-booked.
 - A time budget on every Jira read, so a very large project returns a smaller, labelled map inside Forge's 25-second
@@ -172,6 +176,8 @@ configuring: no API keys, no external services, and no data leaves the judge's s
    - open the at-risk **payments** area and click **Create knowledge-sharing task**;
    - in **Pairing plan**, click **Schedule** on a row (creates a task due on the first session);
    - in **Onboarding**, pick a person and click **Assign** on a first issue;
+   - open the at-risk **ledger** area, click **This is expected**, give a reason and save: it leaves the headline and
+     appears under **Expected to have one owner**; open it again and click **Put back on the map** to undo;
    - open any demo issue in the payments or ledger area: under **Apps → Knowledge cover**, use **Assign to** the
      suggested person, or, on an issue assigned to the only expert, **Ask … for a handover note**.
 4. **Alerts (optional, Jira administrators):** click **Email me when an area becomes at risk**. Create three issues with a
